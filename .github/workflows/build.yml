@@ -162,13 +162,16 @@ jobs:
         working-directory: apps/desktop
         run: |
           pnpm tauri ios init --ci
-          PROJ=$(ls -d src-tauri/gen/apple/*.xcodeproj | head -1)
-          SCHEME=$(xcodebuild -list -project "$PROJ" | awk '/Schemes:/{f=1;next} f&&NF{print $1; exit}')
-          xcodebuild -project "$PROJ" -scheme "$SCHEME" -configuration release -sdk iphoneos \
-            -archivePath "$RUNNER_TEMP/Clear.xcarchive" archive \
-            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" ARCHS=arm64
+          # No Apple signing: switch code signing off in the generated project. `tauri ios build`
+          # (which Xcode's build phase needs running) then archives; only its signed export fails.
+          PBX=$(ls -d src-tauri/gen/apple/*.xcodeproj | head -1)/project.pbxproj
+          perl -0pi -e 's/buildSettings = \{/buildSettings = {\n\t\t\t\tCODE_SIGNING_ALLOWED = NO;\n\t\t\t\tCODE_SIGNING_REQUIRED = NO;\n\t\t\t\tCODE_SIGN_IDENTITY = "";\n\t\t\t\tDEVELOPMENT_TEAM = "";/g' "$PBX"
+          APPLE_DEVELOPMENT_TEAM=0000000000 pnpm tauri ios build --target aarch64 --ci || true
+          APP=$(find src-tauri/gen/apple/build "$HOME/Library/Developer/Xcode/Archives" -type d -name "*.app" -path "*Applications*" 2>/dev/null | head -1)
+          [ -n "$APP" ] || APP=$(find src-tauri/gen/apple/build -type d -name "*.app" -path "*iphoneos*" | head -1)
+          [ -n "$APP" ] || { echo "no .app was built"; exit 1; }
           mkdir -p "$RUNNER_TEMP/Payload"
-          cp -R "$RUNNER_TEMP"/Clear.xcarchive/Products/Applications/*.app "$RUNNER_TEMP/Payload/"
+          cp -R "$APP" "$RUNNER_TEMP/Payload/"
           (cd "$RUNNER_TEMP" && zip -qry "$GITHUB_WORKSPACE/Clear.Mail_${GITHUB_REF_NAME#v}_unsigned.ipa" Payload)
       - uses: actions/upload-artifact@v4
         with: { name: ios, path: "Clear.Mail_*.ipa" }

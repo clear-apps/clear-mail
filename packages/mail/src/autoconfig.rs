@@ -111,9 +111,21 @@ pub async fn detect(email: &str) -> Detected {
     d
 }
 
+/// DNS with the system's own settings. iOS has no API for them, so there Quad9 answers (a public
+/// resolver that keeps no IP logs); only the mail domain being added is looked up.
+fn resolver() -> Option<hickory_resolver::TokioResolver> {
+    #[cfg(not(target_os = "ios"))]
+    let builder = hickory_resolver::Resolver::builder_tokio().ok()?;
+    #[cfg(target_os = "ios")]
+    let builder = hickory_resolver::Resolver::builder_with_config(
+        hickory_resolver::config::ResolverConfig::udp_and_tcp(&hickory_resolver::config::QUAD9),
+        hickory_resolver::net::runtime::TokioRuntimeProvider::default(),
+    );
+    builder.build().ok()
+}
+
 async fn srv(name: &str) -> Vec<(String, u16)> {
-    let Ok(b) = hickory_resolver::Resolver::builder_tokio() else { return vec![] };
-    let Ok(resolver) = b.build() else { return vec![] };
+    let Some(resolver) = resolver() else { return vec![] };
     let Ok(Ok(lookup)) = tokio::time::timeout(Duration::from_secs(4), resolver.lookup(name, hickory_resolver::proto::rr::RecordType::SRV)).await else { return vec![] };
     let mut out: Vec<(u16, String, u16)> = lookup
         .answers()
@@ -203,7 +215,7 @@ fn none(email: &str) -> Detected {
 }
 
 async fn by_mx(email: &str, domain: &str) -> Option<Detected> {
-    let resolver = hickory_resolver::Resolver::builder_tokio().ok()?.build().ok()?;
+    let resolver = resolver()?;
     let lookup = tokio::time::timeout(
         Duration::from_secs(4),
         resolver.lookup(domain, hickory_resolver::proto::rr::RecordType::MX),

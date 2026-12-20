@@ -14,7 +14,7 @@ Clear Mail contacts other servers only for the following, and only as described:
 
 | What | Server | When |
 |---|---|---|
-| Finding your account settings | Your own mail domain (autoconfig files, DNS records) | When you add an account |
+| Finding your account settings | Your own mail domain (autoconfig files, DNS records; on iPhone and iPad the DNS lookup goes through Quad9, because iOS gives apps no access to the system's DNS settings) | When you add an account |
 | Google or Microsoft sign-in | accounts.google.com / login.microsoftonline.com | When you choose to sign in with them |
 | Certificate revocation checks (S/MIME) | The certificate authority named in the certificate | When you open a signed or encrypted message; can be turned off |
 | Checking for updates (desktop) | github.com (this project's release page) or an address your administrator sets | Once a day; can be turned off |

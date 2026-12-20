@@ -1,0 +1,44 @@
+[package]
+name = "clear-desktop"
+version = "0.9.0"
+description = "Clear Mail app"
+authors = ["the Clear Mail contributors"]
+license = "MPL-2.0"
+edition = "2021"
+
+[lib]
+name = "clear_desktop_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = ["image-png"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+clear-mail = { path = "../../../packages/mail" }
+tokio = { version = "1", features = ["rt-multi-thread", "time"] }
+tauri-plugin-dialog = "2"
+tauri-plugin-opener = "2"
+tauri-plugin-notification = "2"
+
+# Desktop only: signed self-updates and one running copy (phones update from the store).
+[target.'cfg(not(any(target_os = "android", target_os = "ios")))'.dependencies]
+tauri-plugin-updater = "2"
+tauri-plugin-single-instance = "2"
+
+[profile.release]
+codegen-units = 1
+lto = true
+opt-level = "s"
+strip = true
+
+# Encrypted local store: libsqlite3-sys built on SQLite3 Multiple Ciphers (see third_party/libsqlite3-sys/CLEAR.md).
+[patch.crates-io]
+libsqlite3-sys = { path = "../../../third_party/libsqlite3-sys" }
+
+# Clear Mail / Docs / Sheets as separate taskbar entries: each window gets its program's
+# AppUserModelID (windows.rs). Microsoft's Windows API bindings (MIT / Apache-2.0).
+[target.'cfg(windows)'.dependencies]
+windows = { version = "0.62", features = ["Win32_Foundation", "Win32_UI_Shell", "Win32_UI_Shell_PropertiesSystem", "Win32_System_Com", "Win32_System_Com_StructuredStorage", "Win32_Storage_EnhancedStorage", "Win32_System_Variant"] }

@@ -20,6 +20,17 @@ No account with us, no server of ours, no ads, no tracking.</p>
 
 Your mail stays between your device and your own mail provider. Clear Mail has no servers and collects no data; see [PRIVACY.md](PRIVACY.md).
 
+## Security
+
+- **Encrypted on your device:** the local database (messages, contacts, calendars, search index) uses AES-256 (SQLCipher 4 format, through SQLite3 Multiple Ciphers); each stored message file uses AES-256-GCM. The key is random, created on the device and kept in the system's secure storage.
+- **Passwords never in files:** passwords and tokens live in Windows Credential Manager, the macOS / iOS Keychain, the Android Keystore or the Linux Secret Service.
+- **OAuth 2.0 with PKCE** for Google and Microsoft: you sign in on their own page; Clear Mail never sees that password.
+- **TLS with full certificate checks** (rustls); STARTTLS is required, never skipped; no "accept any certificate" switch. Unencrypted connections only if you choose them for a server without encryption.
+- **Safe reading:** HTML is sanitised and shown in a sandboxed frame without scripts; remote images and tracking pixels are blocked until you allow them; links open in your browser.
+- **End-to-end encryption when you want it:** S/MIME and OpenPGP (signing, encryption, revocation checks), interoperable with Outlook, Apple Mail, Thunderbird and GnuPG. Without it, your mail provider can read your mail, as with any mail app.
+- **Signed desktop updates**, verified before installing.
+- **Open code**, dependencies checked with `cargo audit` and `pnpm audit`. Report problems privately: see [SECURITY.md](SECURITY.md).
+
 ## Download
 
 Get the latest version from **[Releases](../../releases/latest)**.

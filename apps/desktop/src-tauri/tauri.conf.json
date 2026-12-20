@@ -1,0 +1,66 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "Clear Mail",
+  "mainBinaryName": "clear-mail",
+  "version": "0.9.0",
+  "identifier": "io.github.clearapps.mail",
+  "build": {
+    "beforeDevCommand": "pnpm dev",
+    "devUrl": "http://localhost:1420",
+    "beforeBuildCommand": "pnpm build",
+    "frontendDist": "../dist"
+  },
+  "app": {
+    "windows": [
+      {
+        "title": "Clear Mail",
+        "width": 1280,
+        "height": 800,
+        "minWidth": 960,
+        "minHeight": 600,
+        "backgroundColor": "#161826"
+      }
+    ],
+    "security": {
+      "csp": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self' data:; img-src 'self' data: asset: blob: https: http:; connect-src 'self' ipc: http://ipc.localhost; frame-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
+    }
+  },
+  "bundle": {
+    "active": true,
+    "targets": "all",
+    "category": "Productivity",
+    "shortDescription": "Clear Mail: free mail, calendar, contacts and tasks",
+    "icon": [
+      "icons/32x32.png",
+      "icons/128x128.png",
+      "icons/128x128@2x.png",
+      "icons/icon.icns",
+      "icons/icon.ico"
+    ],
+    "createUpdaterArtifacts": true,
+    "windows": {
+      "nsis": {
+        "installMode": "currentUser",
+        "installerHooks": "windows/hooks.nsh"
+      }
+    },
+    "publisher": "Clear Mail",
+    "copyright": "© 2026 the Clear Mail contributors",
+    "resources": [
+      "icons/mail.ico"
+    ],
+    "longDescription": "A free, open-source mail, calendar, contacts and tasks app. No account with us, no server of ours, no tracking.",
+    "homepage": "https://clear-apps.github.io/"
+  },
+  "plugins": {
+    "updater": {
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDcwRTgyOERDRTg4REY4MUQKUldRZCtJM28zQ2pvY05URUV3MHdlTFkrcHd5YjVBZUtGSWdoeGFFaXNiM2l6TGk3dWpqMEl1U00K",
+      "endpoints": [
+        "https://github.com/clear-apps/clear-mail/releases/latest/download/latest.json"
+      ],
+      "windows": {
+        "installMode": "passive"
+      }
+    }
+  }
+}

@@ -1,0 +1,5 @@
+{
+  "_comment": "Clear Mail's own app registrations, built into every copy (like Outlook or Thunderbird). Fill in once: see docs/oauth-setup.md. Desktop-app client IDs are public by design; the Google 'secret' of a Desktop client isn't confidential either. Can also be set at build time with CLEAR_GOOGLE_CLIENT_ID / CLEAR_GOOGLE_CLIENT_SECRET / CLEAR_MICROSOFT_CLIENT_ID.",
+  "google": { "clientId": "", "clientSecret": "" },
+  "microsoft": { "clientId": "", "tenant": "common" }
+}

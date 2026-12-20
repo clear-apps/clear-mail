@@ -1,0 +1,16 @@
+{
+  "name": "clear-mail",
+  "private": true,
+  "version": "0.9.0",
+  "description": "Clear Mail: a free, open-source mail, calendar, contacts and tasks app",
+  "scripts": {
+    "dev": "pnpm --filter @clear/desktop tauri dev",
+    "dev:web": "pnpm --filter @clear/desktop dev",
+    "build": "pnpm --filter @clear/desktop tauri build",
+    "typecheck": "pnpm -r typecheck",
+    "test": "pnpm -r test"
+  },
+  "packageManager": "pnpm@12.18.0",
+  "license": "MPL-2.0",
+  "repository": "github:clear-apps/clear-mail"
+}

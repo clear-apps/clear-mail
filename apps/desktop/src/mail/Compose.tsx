@@ -508,7 +508,9 @@ export function Compose({
                   ? t("security.compose.missing", { list: sec.missing.join(", "), kind: secKind })
                   : sec.checking
                     ? t("security.compose.checking")
-                    : t(sec.encrypt && sec.sign ? "security.compose.both" : sec.encrypt ? "security.compose.encrypted" : "security.compose.signed", { kind: secKind })}
+                    : sec.auto
+                      ? t("security.compose.auto", { kind: secKind })
+                      : t(sec.encrypt && sec.sign ? "security.compose.both" : sec.encrypt ? "security.compose.encrypted" : "security.compose.signed", { kind: secKind })}
               </span>
               <button
                 type="button"

@@ -1298,7 +1298,8 @@
         "pgp": "You don't have an OpenPGP key for this account yet. Create or import one in Settings › Security."
       },
       "unverified": "The certificate of {{list}} isn't verified yet.",
-      "unverifiedBlock": "The certificate of {{list}} isn't verified, so it could belong to someone else. Open their signed message, compare the fingerprint with them and choose Mark verified, or send unencrypted."
+      "unverifiedBlock": "The certificate of {{list}} isn't verified, so it could belong to someone else. Open their signed message, compare the fingerprint with them and choose Mark verified, or send unencrypted.",
+      "auto": "Encrypted automatically ({{kind}}): every recipient has a key. Click the lock to send it unencrypted."
     },
     "settings": {
       "title": "Encryption & signing",
@@ -1338,6 +1339,7 @@
       "expires": "expires {{date}}",
       "defaults": "For new messages",
       "signDefault": "Sign every message",
+      "encryptAuto": "Encrypt automatically when every recipient has a key",
       "encryptDefault": "Encrypt every message (you can turn it off per message)",
       "prefer": "Prefer",
       "autocrypt": "Include my OpenPGP key in outgoing mail (Autocrypt), so people can encrypt to me",

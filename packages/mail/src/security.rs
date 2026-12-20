@@ -48,6 +48,9 @@ pub struct AccountCrypto {
     /// Send our OpenPGP key in an Autocrypt header so correspondents can encrypt to us.
     #[serde(default = "yes")]
     pub autocrypt: bool,
+    /// Encrypt by itself whenever every recipient has a key (and we have one of the same kind).
+    #[serde(default = "yes")]
+    pub encrypt_auto: bool,
 }
 
 fn default_prefer() -> String {
@@ -59,7 +62,7 @@ fn yes() -> bool {
 
 impl Default for AccountCrypto {
     fn default() -> Self {
-        AccountCrypto { pgp: None, smime: None, sign_default: false, encrypt_default: false, prefer: default_prefer(), autocrypt: true }
+        AccountCrypto { pgp: None, smime: None, sign_default: false, encrypt_default: false, prefer: default_prefer(), autocrypt: true, encrypt_auto: true }
     }
 }
 
@@ -313,6 +316,33 @@ impl MailEngine {
         st.pgp = Some(fp.clone());
         self.crypto_save_settings(account_id, &st)?;
         self.crypto_keys()?.into_iter().find(|k| k.fingerprint == fp).ok_or_else(|| err("key not saved"))
+    }
+
+    /// Encryption without setup: once per mail account, create an OpenPGP key when it has none, so
+    /// Autocrypt can hand it out and correspondents' keys are collected. A key the user deletes
+    /// later isn't made again. Returns whether a key was created.
+    pub fn crypto_auto_setup(&self, account_id: &str) -> Result<bool> {
+        let marker = format!("crypto-auto:{account_id}");
+        if self.db(|s| s.setting(&marker))?.is_some() {
+            return Ok(false);
+        }
+        let acc = self.account_of(account_id)?;
+        if acc.protocol == "local" || !acc.email.contains('@') {
+            return Ok(false);
+        }
+        let st = self.crypto_settings(account_id)?;
+        let has_own = st.pgp.is_some()
+            || self.crypto_keys()?.iter().any(|k| k.kind == "pgp" && k.own && k.email.eq_ignore_ascii_case(&acc.email));
+        let created = if has_own { false } else { self.crypto_generate_pgp(account_id).is_ok() };
+        self.db(|s| s.set_setting(&marker, "1"))?;
+        Ok(created)
+    }
+
+    /// `crypto_auto_setup` for every account (at start, for accounts added by earlier versions).
+    pub fn crypto_auto_setup_all(&self) {
+        for a in self.accounts().unwrap_or_default() {
+            let _ = self.crypto_auto_setup(&a.id);
+        }
     }
 
     /// Import a file: .p12/.pfx (own S/MIME identity), OpenPGP secret or public keys, .cer/.crt/.pem
@@ -1071,6 +1101,38 @@ mod tests {
         let (carol, _d3) = engine("carol@x.ro");
         let k = carol.crypto_import(&data, &name, None).unwrap();
         assert!(k[0].trusted && !k[0].own && k[0].email == "alice@firma.ro");
+    }
+
+    #[test]
+    fn encryption_sets_itself_up() {
+        let (alice, _d1) = engine("alice@firma.ro");
+        let (bob, _d2) = engine("bob@firma.ro");
+        // A key per account without the user doing anything, only once.
+        assert!(alice.crypto_auto_setup("acc").unwrap());
+        assert!(bob.crypto_auto_setup("acc").unwrap());
+        let st = alice.crypto_settings("acc").unwrap();
+        assert!(st.pgp.is_some() && st.autocrypt && st.encrypt_auto);
+        let fp = st.pgp.clone().unwrap();
+        alice.crypto_delete("pgp", &fp).unwrap();
+        assert!(!alice.crypto_auto_setup("acc").unwrap(), "a key the user deleted isn't made again");
+        alice.crypto_generate_pgp("acc").unwrap();
+
+        // An ordinary first mail carries Alice's key; Bob now knows he can encrypt to her.
+        let mut first = mail("bob@firma.ro", false, false, "pgp");
+        first.security = None;
+        let raw = send(&alice, &first);
+        assert!(String::from_utf8_lossy(&raw).contains("Autocrypt: addr=alice@firma.ro"));
+        bob.collect_autocrypt(&received(&raw, "pass"));
+        let rt = tokio::runtime::Runtime::new().unwrap();
+        let keys = rt.block_on(bob.crypto_recipients(&["alice@firma.ro".into()], false)).unwrap();
+        assert!(keys[0].pgp, "Alice's key came with her mail");
+
+        // Bob's reply is encrypted (what Compose does on its own when every recipient has a key).
+        let raw = send(&bob, &mail("alice@firma.ro", false, true, "pgp"));
+        assert!(String::from_utf8_lossy(&raw).contains("multipart/encrypted"));
+        let (inner, info) = alice.open_secure(&raw).unwrap();
+        assert!(info.encrypted && info.decrypted);
+        assert!(text_of(&inner).contains("contractul"));
     }
 
     /// Interop with OpenSSL (S/MIME as in Outlook/Thunderbird) and GnuPG. Needs fixtures made by

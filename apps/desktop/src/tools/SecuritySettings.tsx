@@ -233,6 +233,10 @@ export function SecuritySettings() {
             {t("security.settings.signDefault")}
           </label>
           <label className="ck-check">
+            <input type="checkbox" checked={st.encryptAuto} onChange={(e) => void update({ encryptAuto: e.target.checked })} />
+            {t("security.settings.encryptAuto")}
+          </label>
+          <label className="ck-check">
             <input type="checkbox" checked={st.encryptDefault} onChange={(e) => void update({ encryptDefault: e.target.checked })} />
             {t("security.settings.encryptDefault")}
           </label>

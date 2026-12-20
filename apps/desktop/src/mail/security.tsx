@@ -22,6 +22,7 @@ export interface AccountCrypto {
   encryptDefault: boolean;
   prefer: CryptoKind;
   autocrypt: boolean;
+  encryptAuto: boolean;
 }
 export interface ServerCert { fingerprint: string; subject: string; issuer: string; notAfter: number; isCa: boolean }
 let demoServerCerts: ServerCert[] = [];
@@ -33,7 +34,7 @@ let demoKeys: KeyRecord[] = [
   { kind: "smime", fingerprint: "3CD6D9FB94A3737FF05CB2C0C41C67AB6731580C45FDC4EB52E65CC0027F304E", email: "ioana.marin@example.com", name: "Ioana Marin", created: 1767225600, expires: 1830297600, source: "signed-mail", trusted: true, own: false },
   { kind: "pgp", fingerprint: "FC0855C267FFF6EB88589F840D8353192EFE6019", email: "radu@studio.ro", name: "Radu Ene <radu@studio.ro>", created: 1767225600, expires: null, source: "autocrypt", trusted: false, own: false },
 ];
-let demoSettings: AccountCrypto = { pgp: null, smime: demoKeys[0].fingerprint, signDefault: true, encryptDefault: false, prefer: "smime", autocrypt: true };
+let demoSettings: AccountCrypto = { pgp: null, smime: demoKeys[0].fingerprint, signDefault: true, encryptDefault: false, prefer: "smime", autocrypt: true, encryptAuto: true };
 
 const call = <T,>(cmd: string, args: Record<string, unknown>, demo: () => T): Promise<T> => (live ? invoke<T>(cmd, args) : Promise.resolve(demo()));
 
@@ -185,6 +186,8 @@ export interface ComposeSecurity {
   /** S/MIME: recipients whose certificate exists but isn't verified yet. */
   unverified: string[];
   checking: boolean;
+  /** Encryption the app turned on by itself because every recipient has a key. */
+  auto: boolean;
   setSign: (v: boolean) => void;
   setEncrypt: (v: boolean) => void;
   setMethod: (m: CryptoKind) => void;
@@ -200,6 +203,9 @@ export function useComposeSecurity(accountId: string, recipients: string[]): Com
   const [method, setMethod] = useState<CryptoKind>("smime");
   const [keys, setKeys] = useState<RecipientKeys[]>([]);
   const [checking, setChecking] = useState(false);
+  // Encryption the app turned on by itself (every recipient has a key); a click on the lock wins.
+  const [auto, setAuto] = useState(false);
+  const [userChose, setUserChose] = useState(false);
 
   useEffect(() => {
     let alive = true;
@@ -218,6 +224,32 @@ export function useComposeSecurity(accountId: string, recipients: string[]): Com
   }, [accountId]);
 
   const key = recipients.map((r) => r.toLowerCase()).sort().join(",");
+  // Automatic mode: look only at keys already on this device (no network lookups while typing).
+  useEffect(() => {
+    if (!st?.encryptAuto || st.encryptDefault || userChose) return;
+    if (!recipients.length) {
+      setAuto(false);
+      setEncrypt(false);
+      return;
+    }
+    let alive = true;
+    const h = window.setTimeout(() => {
+      void secApi.recipients(recipients, false).then((ks) => {
+        if (!alive) return;
+        const own = { smime: !!st.smime, pgp: !!st.pgp };
+        const order: CryptoKind[] = st.prefer === "pgp" ? ["pgp", "smime"] : ["smime", "pgp"];
+        const m = order.find((k) => own[k] && ks.length > 0 && ks.every((r) => r[k]));
+        setAuto(!!m);
+        setEncrypt(!!m);
+        if (m) setMethod(m);
+      });
+    }, 400);
+    return () => {
+      alive = false;
+      window.clearTimeout(h);
+    };
+  }, [key, st, userChose]); // eslint-disable-line react-hooks/exhaustive-deps
+
   useEffect(() => {
     if (!encrypt || !recipients.length) return setKeys([]);
     setChecking(true);
@@ -241,8 +273,13 @@ export function useComposeSecurity(accountId: string, recipients: string[]): Com
     missing,
     unverified,
     checking,
+    auto: auto && encrypt,
     setSign,
-    setEncrypt,
+    setEncrypt: (v: boolean) => {
+      setUserChose(true);
+      setAuto(false);
+      setEncrypt(v);
+    },
     setMethod,
     outgoing: sign || encrypt ? { sign, encrypt, method } : null,
   };

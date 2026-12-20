@@ -58,6 +58,9 @@ pub fn init(app: &AppHandle) -> Result<(), Box<dyn std::error::Error>> {
         }),
     )?;
     app.manage(engine.clone());
+    // Encryption without setup for accounts added by earlier versions (one OpenPGP key each, once).
+    let crypto = engine.clone();
+    std::thread::spawn(move || crypto.crypto_auto_setup_all());
 
     // Full sync now and every 10 minutes; IDLE push per account delivers new Inbox mail instantly.
     let syncer = engine.clone();

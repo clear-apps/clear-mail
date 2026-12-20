@@ -14,7 +14,7 @@ No account with us, no server of ours, no ads, no tracking.</p>
 - **Contacts** (CardDAV, Google, Microsoft 365) with a company directory (LDAP).
 - **Tasks** synced with CalDAV (VTODO) and Microsoft To Do.
 - **Rules and out-of-office** kept in sync with the server: Sieve (any standards-based server), Gmail filters and Outlook rules.
-- **Security:** S/MIME and OpenPGP signing and encryption, certificate revocation checks, and an encrypted local store (AES-256).
+- **Security:** automatic end-to-end encryption (OpenPGP with Autocrypt, and S/MIME), certificate revocation checks, and an encrypted local store (AES-256).
 - **Import and export:** .pst, .ost, .olm, .mbox, .eml, .msg/.oft, .ics, .vcf, plus searchable long-term archives.
 - **Offline:** everything is kept on your computer and searchable without a connection.
 
@@ -27,7 +27,7 @@ Your mail stays between your device and your own mail provider. Clear Mail has n
 - **OAuth 2.0 with PKCE** for Google and Microsoft: you sign in on their own page; Clear Mail never sees that password.
 - **TLS with full certificate checks** (rustls); STARTTLS is required, never skipped; no "accept any certificate" switch. Unencrypted connections only if you choose them for a server without encryption.
 - **Safe reading:** HTML is sanitised and shown in a sandboxed frame without scripts; remote images and tracking pixels are blocked until you allow them; links open in your browser.
-- **End-to-end encryption when you want it:** S/MIME and OpenPGP (signing, encryption, revocation checks), interoperable with Outlook, Apple Mail, Thunderbird and GnuPG. Without it, your mail provider can read your mail, as with any mail app.
+- **End-to-end encryption, automatic:** S/MIME and OpenPGP (signing, encryption, revocation checks), interoperable with Outlook, Apple Mail, Thunderbird and GnuPG. Each account gets an OpenPGP key by itself, keys travel with ordinary mail (Autocrypt), and messages are encrypted on their own whenever every recipient has a key. Mail to people without a key can be read by the mail providers, as with any mail app.
 - **Signed desktop updates**, verified before installing.
 - **Open code**, dependencies checked with `cargo audit` and `pnpm audit`. Report problems privately: see [SECURITY.md](SECURITY.md).
 

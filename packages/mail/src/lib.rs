@@ -190,6 +190,8 @@ impl MailEngine {
         let id = uuid::Uuid::new_v4().to_string();
         secrets::set_password(&id, password)?;
         self.db(|s| s.insert_account(&id, cfg))?;
+        // Encryption ready from the start: an OpenPGP key for Autocrypt (security.rs).
+        let _ = self.crypto_auto_setup(&id);
         (self.notify)("accounts", &id);
         self.db(|s| s.account(&id))?.ok_or_else(|| MailError::Other("account not saved".into()))
     }

@@ -140,7 +140,10 @@ jobs:
       - name: Attach to the release
         if: startsWith(github.ref, 'refs/tags/v')
         env: { GH_TOKEN: "${{ secrets.GITHUB_TOKEN }}" }
-        run: gh release upload "$GITHUB_REF_NAME" Clear.Mail_*.apk --clobber || (sleep 120 && gh release upload "$GITHUB_REF_NAME" Clear.Mail_*.apk --clobber)
+        run: |
+          # The desktop jobs create the release page; phones may finish first, so wait for it (30 min max).
+          for i in $(seq 1 30); do gh release view "$GITHUB_REF_NAME" > /dev/null 2>&1 && break; sleep 60; done
+          gh release upload "$GITHUB_REF_NAME" Clear.Mail_*.apk --clobber
 
   ios:
     # Unsigned .ipa for sideloading (AltStore / SideStore sign it with the user's own Apple ID).
@@ -178,4 +181,7 @@ jobs:
       - name: Attach to the release
         if: startsWith(github.ref, 'refs/tags/v')
         env: { GH_TOKEN: "${{ secrets.GITHUB_TOKEN }}" }
-        run: gh release upload "$GITHUB_REF_NAME" Clear.Mail_*.ipa --clobber || (sleep 120 && gh release upload "$GITHUB_REF_NAME" Clear.Mail_*.ipa --clobber)
+        run: |
+          # The desktop jobs create the release page; phones may finish first, so wait for it (30 min max).
+          for i in $(seq 1 30); do gh release view "$GITHUB_REF_NAME" > /dev/null 2>&1 && break; sleep 60; done
+          gh release upload "$GITHUB_REF_NAME" Clear.Mail_*.ipa --clobber

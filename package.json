@@ -10,7 +10,7 @@
     "typecheck": "pnpm -r typecheck",
     "test": "pnpm -r test"
   },
-  "packageManager": "pnpm@12.18.0",
+  "packageManager": "pnpm@12.30.1",
   "license": "MPL-2.0",
   "repository": "github:clear-apps/clear-mail"
 }

@@ -9,7 +9,7 @@ No account with us, no server of ours, no ads, no tracking.</p>
 
 ## What it does
 
-- **Mail** with any provider: IMAP, POP3, SMTP and JMAP, plus Gmail and Outlook.com / Microsoft 365 sign-in (OAuth). Settings are detected from the address alone, including cPanel hosting.
+- **Mail** with any provider: IMAP, POP3, SMTP and JMAP, plus Gmail and Outlook.com / Microsoft 365 sign-in (OAuth), and company Exchange servers (2013 and later) through Exchange Web Services with the Windows login, even when IMAP is switched off. Settings are detected from the address alone, including cPanel hosting.
 - **Calendar** (CalDAV, Google Calendar, Microsoft 365): invitations, replies, free/busy, recurring events, meeting polls by email.
 - **Contacts** (CardDAV, Google, Microsoft 365) with a company directory (LDAP).
 - **Tasks** synced with CalDAV (VTODO) and Microsoft To Do.

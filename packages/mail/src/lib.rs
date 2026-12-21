@@ -52,6 +52,7 @@ pub mod graph;
 pub mod vtodo;
 pub mod polls;
 pub mod jmap;
+pub mod ews;
 pub mod retention;
 pub mod junk;
 mod live;
@@ -157,7 +158,9 @@ impl MailEngine {
             }
             return checks;
         }
-        if cfg.protocol == "jmap" {
+        if cfg.protocol == "ews" {
+            checks.extend(self.ews_test(cfg, password).await);
+        } else if cfg.protocol == "jmap" {
             checks.extend(self.jmap_test(cfg, password).await);
         } else if cfg.protocol == "pop3" {
             match self.pop3_test(&cfg.imap, &cfg.username, password).await {
@@ -284,6 +287,8 @@ impl MailEngine {
         let summary = self.db(|s| s.summary(id))?.ok_or_else(|| MailError::Other("message not found".into()))?;
         let body = if self.is_jmap(&summary.account_id) {
             self.jmap_raw(&summary.account_id, uid).await?
+        } else if self.is_ews(&summary.account_id) {
+            self.ews_raw(&summary.account_id, uid).await?
         } else {
             let mut session = self.session(&summary.account_id).await?;
             session.select(&folder_path).await?;
@@ -380,6 +385,9 @@ impl MailEngine {
         if acc.protocol == "jmap" {
             return Err(MailError::Other("this is a JMAP account; this action isn't available for JMAP yet".into()));
         }
+        if acc.protocol == "ews" {
+            return Err(MailError::Other("this is an Exchange (EWS) account; this action isn't available for Exchange yet".into()));
+        }
         let password = self.credential(account_id).await?;
         imap::connect(&acc.imap, &acc.username, &password).await
     }
@@ -416,6 +424,10 @@ impl MailEngine {
                     ch.push(("$flagged", v));
                 }
                 self.jmap_set_keywords(&account, &uids, &ch).await?;
+                continue;
+            }
+            if self.is_ews(&account) {
+                self.ews_set_flags(&account, &uids, seen, flagged, false).await?;
                 continue;
             }
             let mut session = self.session(&account).await?;
@@ -505,6 +517,17 @@ impl MailEngine {
                     Some(d) if d.account_id != account => return Err(MailError::Other("moving between accounts is not supported yet".into())),
                     Some(d) if d.id != src_folder => self.jmap_move(&account, &uids, &path, Some(&d.path)).await?,
                     _ if role == Some("trash") => self.jmap_move(&account, &uids, &path, None).await?,
+                    _ => return Err(MailError::Other(format!("no {} folder on this account", role.unwrap_or("target")))),
+                }
+                tokio::spawn(self.sync_account_boxed(account.clone()));
+                continue;
+            }
+            if self.is_ews(&account) {
+                let from_role = self.db(|s| s.folders(Some(&account)))?.into_iter().find(|f| f.id == src_folder).map(|f| f.role);
+                match dest {
+                    Some(d) if d.account_id != account => return Err(MailError::Other("moving between accounts is not supported yet".into())),
+                    Some(d) if d.id != src_folder => self.ews_move(&account, &uids, from_role.as_deref(), Some(&d.path)).await?,
+                    _ if role == Some("trash") => self.ews_move(&account, &uids, from_role.as_deref(), None).await?,
                     _ => return Err(MailError::Other(format!("no {} folder on this account", role.unwrap_or("target")))),
                 }
                 tokio::spawn(self.sync_account_boxed(account.clone()));
@@ -604,6 +627,24 @@ impl MailEngine {
         let password = self.credential(&acc.id).await?;
         self.check_recipient_revocation(msg).await?;
         let message = self.build_outgoing(&acc, msg)?;
+        if acc.protocol == "ews" {
+            // Exchange sends it and keeps the copy in Sent Items.
+            let e = self.ews(&acc.id).await?;
+            e.send(&message.formatted(), &msg.bcc).await?;
+            if let Some(d) = &msg.draft_id {
+                if let Ok(Some(drafts)) = self.db(|s| s.folder_by_role(&acc.id, "drafts")) {
+                    let _ = self.ews_drop_draft(&e, &acc.id, &drafts.path, d, &draft_message_id(d, &acc.email)).await;
+                }
+            }
+            if let Some(orig) = msg.reply_to_message {
+                let _ = self.db(|s| s.set_local_flags(orig, None, None, Some(true)));
+                if let Ok(Some((_, _, _, uids))) = self.group(&[orig]).map(|g| g.into_iter().next()) {
+                    let _ = self.ews_set_flags(&acc.id, &uids, None, None, true).await;
+                }
+            }
+            tokio::spawn(self.sync_account_boxed(acc.id.clone()));
+            return Ok(());
+        }
         smtp::send(&acc.smtp, &acc.username, &password, &message).await?;
 
         // From here on the mail is sent; the rest is best effort.
@@ -683,6 +724,14 @@ impl MailEngine {
             tokio::spawn(self.sync_account_boxed(acc.id.clone()));
             return Ok(());
         }
+        if acc.protocol == "ews" {
+            let e = self.ews(&acc.id).await?;
+            self.ews_drop_draft(&e, &acc.id, &folder.path, &d.id, &mid).await?;
+            let new_id = e.save_draft(&folder.path, &message.formatted()).await?;
+            self.ews_remember_draft(&acc.id, &d.id, &new_id)?;
+            tokio::spawn(self.sync_account_boxed(acc.id.clone()));
+            return Ok(());
+        }
         let mut session = self.session(&acc.id).await?;
         self.remove_server_draft(&mut session, &acc.id, &mid).await?;
         session.append(&folder.path, Some("(\\Draft \\Seen)"), None, message.formatted()).await?;
@@ -717,6 +766,14 @@ impl MailEngine {
             let j = self.jmap(account_id).await?;
             if let Some(drafts) = self.db(|s| s.folder_by_role(account_id, "drafts"))? {
                 self.jmap_drop_draft(&j, account_id, &drafts.path, id, &draft_message_id(id, &acc.email)).await?;
+            }
+            (self.notify)("messages", account_id);
+            return Ok(());
+        }
+        if acc.protocol == "ews" {
+            let e = self.ews(account_id).await?;
+            if let Some(drafts) = self.db(|s| s.folder_by_role(account_id, "drafts"))? {
+                self.ews_drop_draft(&e, account_id, &drafts.path, id, &draft_message_id(id, &acc.email)).await?;
             }
             (self.notify)("messages", account_id);
             return Ok(());
@@ -816,6 +873,13 @@ impl MailEngine {
     }
 
     async fn idle_loop(&self, account_id: &str) -> Result<()> {
+        if self.is_ews(account_id) {
+            // Exchange: ask for changes every minute (SyncFolderItems is cheap when nothing changed).
+            loop {
+                tokio::time::sleep(Duration::from_secs(60)).await;
+                self.sync_account(account_id).await?;
+            }
+        }
         if self.is_jmap(account_id) {
             // Push through the server's event stream; servers without one: ask every minute.
             loop {
@@ -942,8 +1006,8 @@ impl MailEngine {
         if let Some(acc) = self.db(|s| s.account(account_id))?.filter(|a| a.protocol == "pop3") {
             return self.pop3_sync(&acc).await;
         }
-        if let Some(acc) = self.db(|s| s.account(account_id))?.filter(|a| a.protocol == "jmap") {
-            let new = self.jmap_sync(&acc).await?;
+        if let Some(acc) = self.db(|s| s.account(account_id))?.filter(|a| a.protocol == "jmap" || a.protocol == "ews") {
+            let new = if acc.protocol == "ews" { self.ews_sync(&acc).await? } else { self.jmap_sync(&acc).await? };
             let mut alerts = vec![];
             for id in &new {
                 if let Ok(Some(m)) = self.db(|s| s.summary(*id)) {

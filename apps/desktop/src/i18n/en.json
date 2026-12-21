@@ -341,7 +341,8 @@
         "smtp-auth": "SMTP send permission · {{detail}}",
         "pop3-login": "POP3 login · {{detail}} messages on the server",
         "dav-calendars": "Signed in · {{detail}} calendars found",
-        "jmap-login": "JMAP login · {{detail}}"
+        "jmap-login": "JMAP login · {{detail}}",
+        "ews-login": "Exchange login · {{detail}}"
       },
       "dav": {
         "intro": {
@@ -357,15 +358,21 @@
         "name": "Name",
         "subscribe": "Subscribe"
       },
-      "exchangeNote": "Exchange on-premises connects over IMAP / SMTP. Exchange 2016 / 2019 include both; your IT admin turns IMAP on if the test fails. For Exchange Online use the Microsoft 365 tile.",
+      "exchangeNote": "Exchange on-premises connects through Exchange Web Services (EWS) over HTTPS, the way Outlook does, with your Windows or email login. Exchange 2013 and later. For Exchange Online use the Microsoft 365 tile.",
+      "ewsServer": "Exchange server (HTTPS)",
+      "ewsHint": "Sign in as name@company.com, or DOMAIN\\name if that's how you log in to Windows at work. Calendar and contacts from Exchange come in a later version.",
+      "useImap": "Use IMAP / SMTP instead",
+      "useEws": "Use Exchange Web Services (EWS) instead",
       "source": {
         "known": "Settings found for this provider. Check them, then test the connection.",
         "mx": "Your domain's mail is hosted by a known provider; its settings were filled in.",
         "autoconfig": "Settings found on your mail provider's server.",
+        "ews": "Your company's Exchange server was found. Clear Mail connects to it directly over HTTPS (EWS).",
         "guess": "Settings guessed from your domain. Check them with your IT admin if the test fails.",
         "none": "No settings found automatically. Enter them from your provider or IT admin."
       },
       "notes": {
+        "exchange": "Use the same password as for Outlook or Outlook on the web at work.",
         "gmail": "Gmail needs an app password: Google Account › Security › 2-Step Verification › App passwords.",
         "workspace": "Google Workspace: use an app password (Google Account › Security › App passwords), or ask your admin to allow IMAP.",
         "icloud": "iCloud needs an app-specific password: appleid.apple.com › Sign-In and Security.",

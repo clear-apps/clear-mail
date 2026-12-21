@@ -6,7 +6,7 @@ export type Security = "tls" | "starttls" | "none";
 export interface ServerConfig { host: string; port: number; security: Security }
 export interface AccountConfig {
   /** "imap" (folders on the server) | "pop3" (downloaded to folders on this computer) */
-  protocol?: "imap" | "pop3" | "local" | "dav" | "jmap";
+  protocol?: "imap" | "pop3" | "local" | "dav" | "jmap" | "ews";
   email: string;
   displayName: string;
   provider: string;

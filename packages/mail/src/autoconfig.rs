@@ -3,7 +3,9 @@
 //! 2. the domain's MX records (company domains hosted at Google / Microsoft / Zoho…);
 //! 3. the provider's own autoconfig file (autoconfig.<domain>, /.well-known/autoconfig) — the
 //!    mail provider's own server, never a third-party lookup service;
-//! 4. common host names (mail./imap./smtp.<domain>) probed by TCP.
+//! 4. an Exchange server of the company's own (EWS on mail./autodiscover.<domain>), which usually has
+//!    IMAP and SMTP switched off;
+//! 5. common host names (mail./imap./smtp.<domain>) probed by TCP.
 use std::time::Duration;
 
 use serde::Serialize;
@@ -15,7 +17,7 @@ use crate::model::{AccountConfig, Security, ServerConfig};
 #[serde(rename_all = "camelCase")]
 pub struct Detected {
     pub config: AccountConfig,
-    /// "known" | "mx" | "srv" | "autoconfig" | "guess" | "none"
+    /// "known" | "mx" | "srv" | "autoconfig" | "ews" | "guess" | "none"
     pub source: String,
     /// "password" | "app-password" | "oauth"
     pub auth: String,
@@ -101,7 +103,10 @@ pub async fn detect(email: &str) -> Detected {
         Some(d) => Some(d),
         None => match by_autoconfig(email, &domain).await {
             Some(d) => Some(d),
-            None => by_guess(email, &domain).await,
+            None => match by_ews(email, &domain).await {
+                Some(d) => return d, // calendars and contacts come from Exchange too, not DAV
+                None => by_guess(email, &domain).await,
+            },
         },
     };
     let Some(mut d) = found else { return none(email) };
@@ -336,6 +341,31 @@ pub fn parse_autoconfig(xml: &str, email: &str) -> Option<AccountConfig> {
 
 async fn reachable(host: &str, port: u16) -> bool {
     matches!(tokio::time::timeout(Duration::from_secs(3), TcpStream::connect((host, port))).await, Ok(Ok(_)))
+}
+
+/// Exchange kept by the company: mail through Exchange Web Services on 443, with the Windows login.
+pub fn ews_detected(email: &str, host: &str) -> Detected {
+    let server = ServerConfig { host: host.into(), port: 443, security: Security::Tls };
+    Detected {
+        config: AccountConfig {
+            email: email.into(),
+            display_name: String::new(),
+            provider: "exchange".into(),
+            username: email.into(),
+            imap: server.clone(),
+            smtp: server,
+            dav_url: String::new(),
+            protocol: "ews".into(),
+        },
+        source: "ews".into(),
+        auth: "password".into(),
+        note: Some("exchange".into()),
+    }
+}
+
+async fn by_ews(email: &str, domain: &str) -> Option<Detected> {
+    let host = crate::ews::find_server(domain).await?;
+    Some(ews_detected(email, &host))
 }
 
 async fn by_guess(email: &str, domain: &str) -> Option<Detected> {

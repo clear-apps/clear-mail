@@ -30,7 +30,7 @@ const MANUAL: [string, string, string, string][] = [
   ["imap", "ph-tray-arrow-down", "IMAP / SMTP", "Any standard server"],
   ["pop3", "ph-download-simple", "POP3 / SMTP", "Download & optionally delete"],
   ["jmap", "ph-lightning", "JMAP", "Fastmail, Stalwart and other JMAP servers"],
-  ["exchange", "ph-buildings", "Exchange on-premises", "IMAP / SMTP on your Exchange server"],
+  ["exchange", "ph-buildings", "Exchange on-premises", "Your company's Exchange server (EWS)"],
   ["caldav", "ph-calendar-dots", "CalDAV calendar", "Nextcloud, Synology, Radicale"],
   ["carddav", "ph-address-book-tabs", "CardDAV contacts", "Any CardDAV server"],
   ["ics", "ph-link", "Calendar subscription", "ICS / webcal URL, read-only"],
@@ -66,6 +66,21 @@ export function AccountSetup({ onClose, onAdded }: { onClose: () => void; onAdde
   }, []);
   const pop3 = hint === "pop3";
   const jmap = hint === "jmap";
+  // Exchange Web Services: one HTTPS server, Windows login; no IMAP/SMTP fields.
+  const ews = cfg?.protocol === "ews";
+  const ewsConfig = (c: AccountConfig): AccountConfig => ({
+    ...c,
+    protocol: "ews",
+    provider: "exchange",
+    imap: { host: c.protocol === "ews" ? c.imap.host : `mail.${email.trim().split("@")[1] ?? ""}`, port: 443, security: "tls" },
+    smtp: { host: c.protocol === "ews" ? c.imap.host : `mail.${email.trim().split("@")[1] ?? ""}`, port: 443, security: "tls" },
+  });
+  const imapConfig = (c: AccountConfig): AccountConfig => ({
+    ...c,
+    protocol: "imap",
+    imap: { host: c.imap.host, port: 993, security: "tls" },
+    smtp: { host: c.imap.host, port: 587, security: "starttls" },
+  });
   const [pop3Opts, setPop3Opts] = useState<Pop3Options>({ leaveOnServer: true, deleteAfterDays: null });
   // Gmail / Google Workspace and Microsoft 365 / Outlook.com sign in on the provider's own page.
   const detectedProvider = detected?.config.provider;
@@ -119,6 +134,8 @@ export function AccountSetup({ onClose, onAdded }: { onClose: () => void; onAdde
               // POP3 usually lives next to IMAP: pop.<domain> on 995 (TLS) or 110 (STARTTLS).
               imap: { host: d.config.imap.host.replace(/^(imap|mail)\./, "pop.") || `pop.${email.split("@")[1]}`, port: 995, security: "tls" },
             }
+          : hint === "exchange"
+          ? { ...ewsConfig(d.config), displayName: name }
           : { ...d.config, displayName: name },
       );
       setChecks(null);
@@ -362,6 +379,12 @@ export function AccountSetup({ onClose, onAdded }: { onClose: () => void; onAdde
                 <div className="mk-help">
                   {t(`mail.setup.source.${detected?.source ?? "none"}`)}
                 </div>
+                {ews ? (
+                <div className="field">
+                  <label htmlFor="mk-ews">{t("mail.setup.ewsServer")}</label>
+                  <input id="mk-ews" className="input" value={cfg.imap.host} onChange={(e) => setCfg({ ...cfg, imap: { ...cfg.imap, host: e.target.value }, smtp: { ...cfg.smtp, host: e.target.value } })} />
+                </div>
+                ) : (
                 <div className="mk-server-grid">
                   <div className="field">
                     <label htmlFor="mk-imap">{t(pop3 ? "mail.setup.pop3Server" : jmap ? "mail.setup.jmapServer" : "mail.setup.imapServer")}</label>
@@ -382,10 +405,17 @@ export function AccountSetup({ onClose, onAdded }: { onClose: () => void; onAdde
                   </div>
                   <SecuritySeg value={cfg.smtp.security} onChange={(v) => server("smtp", "security", v)} name="smtp-sec" />
                 </div>
+                )}
                 <div className="field">
                   <label htmlFor="mk-user">{t("mail.setup.username")}</label>
                   <input id="mk-user" className="input" value={cfg.username} onChange={(e) => setCfg({ ...cfg, username: e.target.value })} />
                 </div>
+                {ews && <div className="mk-help">{t("mail.setup.ewsHint")}</div>}
+                {(ews || hint === "exchange") && (
+                  <button type="button" className="mk-link" onClick={() => { setCfg(ews ? imapConfig(cfg) : ewsConfig(cfg)); setChecks(null); }}>
+                    {t(ews ? "mail.setup.useImap" : "mail.setup.useEws")}
+                  </button>
+                )}
                 </>
                 )}
                 {jmap && <div className="mk-help">{t("mail.setup.jmapHint")}</div>}

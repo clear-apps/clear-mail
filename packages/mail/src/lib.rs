@@ -181,10 +181,14 @@ impl MailEngine {
             Err(e) => checks.push(Check { label: "imap-login".into(), ok: false, detail: e.to_string(), ms: t.elapsed().as_millis() }),
         }
         }
-        let t = Instant::now();
-        match smtp::test(&cfg.smtp, &cfg.username, password).await {
-            Ok(()) => checks.push(Check { label: "smtp-auth".into(), ok: true, detail: cfg.smtp.host.clone(), ms: t.elapsed().as_millis() }),
-            Err(e) => checks.push(Check { label: "smtp-auth".into(), ok: false, detail: e.to_string(), ms: t.elapsed().as_millis() }),
+        // EWS accounts send via EWS (CreateItem over HTTPS), not via SMTP — skip the SMTP test
+        // so a successful EWS login is enough to enable Save account.
+        if cfg.protocol != "ews" {
+            let t = Instant::now();
+            match smtp::test(&cfg.smtp, &cfg.username, password).await {
+                Ok(()) => checks.push(Check { label: "smtp-auth".into(), ok: true, detail: cfg.smtp.host.clone(), ms: t.elapsed().as_millis() }),
+                Err(e) => checks.push(Check { label: "smtp-auth".into(), ok: false, detail: e.to_string(), ms: t.elapsed().as_millis() }),
+            }
         }
         checks
     }
